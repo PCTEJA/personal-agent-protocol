@@ -28,6 +28,8 @@ export type HttpRequest = {
     headers?: Record<string, string>;
     body?: string;
     timeoutMs?: number;
+    // The most of the response body to read, in characters. Defaults to MAX_BODY.
+    maxBody?: number;
     // A short note on what makes this request special, such as "for a conversation that doesn't
     // exist". Shown as part of "Sent".
     note?: string;
@@ -51,6 +53,8 @@ export type Exchange = {
     setCookies: string[];
     body?: string;
     json?: unknown;
+    // Set when the response body was cut off at the request's body limit.
+    truncated?: boolean;
     error?: string;
     // Why the validator refused to send the request, such as a private address. Set with `error`.
     refused?: string;
@@ -203,14 +207,16 @@ function nodeFetch(allowPrivate: boolean): FetchLike {
 async function readBody(
     response: Response,
     until?: (body: string) => boolean,
-): Promise<{ text: string; error?: unknown }> {
+    maxBody: number = MAX_BODY,
+): Promise<{ text: string; error?: unknown; truncated?: boolean }> {
     if (!response.body) return { text: "" };
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let text = "";
     let size = 0;
+    let truncated = false;
     try {
-        while (size < MAX_BODY) {
+        while (size < maxBody) {
             const { done, value } = await reader.read();
             if (done) break;
             size += value.length;
@@ -218,12 +224,20 @@ async function readBody(
             if (until?.(text)) break;
         }
         text += decoder.decode();
+        if (size > maxBody) truncated = true;
+        else if (size >= maxBody && !until?.(text)) {
+            const { done } = await reader.read();
+            if (!done) truncated = true;
+        }
     } catch (error) {
         return { text, error };
     } finally {
         await reader.cancel().catch(() => undefined);
     }
-    return { text: text.length > MAX_BODY ? text.slice(0, MAX_BODY) : text };
+    return {
+        text: text.length > maxBody ? text.slice(0, maxBody) : text,
+        truncated: truncated || undefined,
+    };
 }
 
 // Retry-After in seconds, from a number of seconds or an HTTP date.
@@ -305,8 +319,9 @@ export function createHttp(options: HttpOptions = {}): Http {
         exchange.setCookies = response.headers.getSetCookie();
         if (exchange.setCookies.length)
             exchange.responseHeaders["set-cookie"] = exchange.setCookies.join(", ");
-        const { text, error } = await readBody(response, req.until);
+        const { text, error, truncated } = await readBody(response, req.until, req.maxBody);
         exchange.body = text;
+        exchange.truncated = truncated;
         if (error) exchange.error = `${describeError(error)} while reading the body`;
         const trimmed = text.trim();
         if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
@@ -521,12 +536,16 @@ export type FollowResult = {
 export async function getFollowing(
     http: Http,
     url: string,
-    options: { max?: number; headers?: Record<string, string> } = {},
+    options: { max?: number; headers?: Record<string, string>; maxBody?: number } = {},
 ): Promise<FollowResult> {
     const chain: Exchange[] = [];
     let current = url;
     for (let hop = 0; hop <= (options.max ?? 5); hop++) {
-        const exchange = await http.request({ url: current, headers: options.headers });
+        const exchange = await http.request({
+            url: current,
+            headers: options.headers,
+            maxBody: options.maxBody,
+        });
         chain.push(exchange);
         const status = exchange.status ?? 0;
         if (status < 300 || status >= 400 || status === 304) return { chain, final: exchange };

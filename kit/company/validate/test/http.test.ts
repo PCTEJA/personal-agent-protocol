@@ -87,6 +87,18 @@ test("a 429 with a long Retry-After isn't waited out", async () => {
     );
 });
 
+test("a response larger than the body limit is marked truncated, and maxBody reads more", async () => {
+    const big = "x".repeat(1_100_000);
+    const fetch: FetchLike = async () => new Response(big, { status: 200 });
+    const http = createHttp({ fetch, lookup: publicLookup });
+    const ex = await http.request({ url: "https://shop.test/" });
+    assert.equal(ex.truncated, true);
+    assert.equal(ex.body?.length, 1_000_000);
+    const full = await http.request({ url: "https://shop.test/", maxBody: 2_000_000 });
+    assert.equal(full.truncated, undefined);
+    assert.equal(full.body?.length, 1_100_000);
+});
+
 test("a run sends at most maxRequests requests", async () => {
     const http = createHttp({ fetch: ok, lookup: publicLookup, maxRequests: 2 });
     await http.request({ url: "https://shop.test/a" });

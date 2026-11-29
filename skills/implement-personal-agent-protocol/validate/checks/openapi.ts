@@ -35,9 +35,19 @@ type Parsed = {
     unresolved: string[];
 };
 
+// OpenAPI descriptions are fetched with a larger body limit than other responses:
+// section 7 sets no size limit, and large APIs pass 1,000,000 characters easily.
+export const OPENAPI_MAX_BODY = 10_000_000;
+
 // Reads a JSON or YAML description. Returns a problem when it's neither, and an unsupported note
 // when it uses YAML the validator can't parse.
 export function readOpenApi(ex: Exchange): Parsed | { problem: string; inconclusive?: boolean } {
+    if (ex.truncated)
+        return {
+            problem:
+                "the response was cut off at the validator's 10,000,000-character limit, so the description couldn't be read in full",
+            inconclusive: true,
+        };
     let doc: unknown = ex.json;
     if (doc === undefined) {
         try {
@@ -133,6 +143,7 @@ async function fetchOpenApi(ctx: Context, url: string): Promise<OpenApiInfo> {
     const follow = await getFollowing(ctx.http, url, {
         max: 3,
         headers: { Accept: "application/json, application/yaml;q=0.9, */*;q=0.5" },
+        maxBody: OPENAPI_MAX_BODY,
     });
     const ex = follow.final!;
     if (follow.problem) return { url, exchange: ex, problem: follow.problem };

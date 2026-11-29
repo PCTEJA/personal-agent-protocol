@@ -11,6 +11,7 @@ import { sessionJwt } from "../agent.ts";
 import { decodeJwt } from "../jose.ts";
 import { PROTOCOL_EXTENSIONS } from "../checks/discovery.ts";
 import { TEST_REPORT } from "../checks/feedback.ts";
+import { readOpenApi } from "../checks/openapi.ts";
 import { newContext, type CheckResult, type CheckOptions } from "../checks/types.ts";
 import { keygen, UsageError } from "../identity.ts";
 import { parseMilestones, runChecks } from "../run.ts";
@@ -382,6 +383,38 @@ test("the token endpoint checks client assertions", async () => {
     assert.equal(byId("assertion.aud-endpoint").status, "fail");
     ({ byId } = await run({ acceptReusedJti: true }, "foundation", ["assertion."]));
     assert.equal(byId("assertion.jti-reuse").status, "warn");
+});
+
+test("an OpenAPI description larger than 1,000,000 characters loads", async () => {
+    const { byId } = await run({ openapiLarge: true }, "interfaces", ["openapi."]);
+    assert.equal(byId("openapi.loads").status, "pass");
+});
+
+test("an OpenAPI description larger than 10,000,000 characters is inconclusive, not a parse error", async () => {
+    const { byId } = await run({ openapiHuge: true }, "interfaces", ["openapi."]);
+    assert.equal(byId("openapi.loads").status, "warn");
+    assert.ok(byId("openapi.loads").inconclusive);
+    assert.match(
+        byId("openapi.loads").got ?? "",
+        /cut off at the validator's 10,000,000-character limit/,
+    );
+    assert.doesNotMatch(byId("openapi.loads").got ?? "", /isn't valid JSON or YAML/);
+});
+
+test("a truncated OpenAPI response reports the limit, not a parse error", () => {
+    const result = readOpenApi({
+        method: "GET",
+        url: "https://shop.test/openapi.json",
+        requestHeaders: {},
+        responseHeaders: {},
+        setCookies: [],
+        body: '{"openapi": "3.1.0", "info": {"title": "Shop',
+        truncated: true,
+        ms: 0,
+    });
+    assert.ok("problem" in result);
+    assert.match(result.problem, /cut off at the validator's 10,000,000-character limit/);
+    assert.equal(result.inconclusive, true);
 });
 
 test("MCP needs a token, ignores the Session header, and lists the issuer", async () => {

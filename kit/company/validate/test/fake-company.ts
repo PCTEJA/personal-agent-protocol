@@ -126,6 +126,10 @@ export type Flaws = {
 
     // --- APIs ---
     openapiStatus?: number;
+    // Serves a valid OpenAPI description larger than 1,000,000 characters.
+    openapiLarge?: boolean;
+    // Serves a valid OpenAPI description larger than 10,000,000 characters.
+    openapiHuge?: boolean;
     openapiYaml?: boolean;
     // YAML with an anchor, which the validator doesn't parse.
     openapiYamlAnchors?: boolean;
@@ -341,6 +345,39 @@ info: &info
   version: 1.0.0
 paths: {}
 `;
+
+// A valid OpenAPI description with `count` paths, each padded to about 500 characters.
+function largeOpenApi(count: number): Record<string, unknown> {
+    const paths: Record<string, unknown> = {};
+    for (let i = 0; i < count; i++)
+        paths[`/orders/${i}`] = {
+            get: {
+                operationId: `listOrders${i}`,
+                responses: {
+                    "200": { description: "The User's orders. ".repeat(20) },
+                },
+            },
+        };
+    return {
+        openapi: "3.1.0",
+        info: { title: "Shop", version: "1.0.0" },
+        paths,
+        components: {
+            securitySchemes: {
+                oauth: {
+                    type: "oauth2",
+                    flows: {
+                        authorizationCode: {
+                            authorizationUrl: "https://shop.test/oauth/authorize",
+                            tokenUrl: "https://shop.test/oauth/token",
+                            scopes: { "orders:read": "See your orders" },
+                        },
+                    },
+                },
+            },
+        },
+    };
+}
 
 export function fakeCompany(agentDir: string, flaws: Flaws = {}): FetchLike {
     // Each Session's User ID, Agent ID, and delegated key thumbprint, by sid and User ID.
@@ -1033,6 +1070,12 @@ export function fakeCompany(agentDir: string, flaws: Flaws = {}): FetchLike {
 
     function openapi(): Response {
         if (flaws.openapiStatus) return json(flaws.openapiStatus, { error: "not_found" });
+        if (flaws.openapiLarge) return json(200, largeOpenApi(3000));
+        if (flaws.openapiHuge)
+            return new Response(JSON.stringify(largeOpenApi(30000)), {
+                status: 200,
+                headers: { "content-type": "application/json" },
+            });
         if (flaws.openapiYaml || flaws.openapiYamlAnchors)
             return new Response(flaws.openapiYamlAnchors ? OPENAPI_YAML_ANCHORS : OPENAPI_YAML, {
                 status: 200,
