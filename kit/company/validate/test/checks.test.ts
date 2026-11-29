@@ -384,6 +384,44 @@ test("the token endpoint checks client assertions", async () => {
     assert.equal(byId("assertion.jti-reuse").status, "warn");
 });
 
+const authDisabledPoppy = (doc: Record<string, any>) => {
+    doc.auth = { ...doc.auth, disabled: true };
+    delete doc.extensions["mediated-sign-in"];
+};
+
+test("an auth.disabled Company that verifies assertions anyway passes the assertion checks", async () => {
+    const { byId } = await run({ poppy: authDisabledPoppy }, "foundation", ["assertion."]);
+    for (const id of [
+        "assertion.signature",
+        "assertion.expired",
+        "assertion.claims",
+        "assertion.aud-array",
+        "assertion.aud-endpoint",
+    ]) {
+        assert.equal(byId(id).status, "pass");
+        assert.ok(!byId(id).inconclusive);
+    }
+});
+
+test("an auth.disabled Company that answers without verifying assertions is inconclusive, not failing", async () => {
+    const { byId } = await run(
+        { skipAssertionVerification: true, poppy: authDisabledPoppy },
+        "foundation",
+        ["assertion."],
+    );
+    for (const id of [
+        "assertion.signature",
+        "assertion.expired",
+        "assertion.claims",
+        "assertion.aud-array",
+        "assertion.aud-endpoint",
+    ]) {
+        assert.equal(byId(id).status, "warn");
+        assert.ok(byId(id).inconclusive);
+        assert.match(byId(id).cause ?? "", /auth\.disabled/);
+    }
+});
+
 test("MCP needs a token, ignores the Session header, and lists the issuer", async () => {
     const { byId, http } = await run({}, "interfaces", ["mcp."]);
     assert.equal(byId("mcp.no-token").status, "pass");

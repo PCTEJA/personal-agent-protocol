@@ -89,10 +89,24 @@ const refused = (ex: Exchange) => errorCode(ex) === "invalid_client";
 const REFUSED = '400 or 401 {"error": "invalid_client"}';
 
 // A check that the token endpoint refuses an assertion with invalid_client.
-function expectRefused(r: Recorder, id: string, exchanges: Exchange[], cause: string): void {
+function expectRefused(
+    r: Recorder,
+    id: string,
+    exchanges: Exchange[],
+    cause: string,
+    authDisabled = false,
+): void {
     const bad = exchanges.filter((ex) => !refused(ex));
     if (bad.length === 0) {
         r.pass(id);
+        return;
+    }
+    if (authDisabled && bad.every(accepted)) {
+        r.inconclusive(id, {
+            exchange: bad,
+            expected: REFUSED,
+            cause: "A Company that sets auth.disabled in poppy.json MAY answer refresh and revocation requests without verifying the client assertion (spec 3.2), so invalid_grant here does not show whether the assertion was checked.",
+        });
         return;
     }
     const ex = bad[0];
@@ -108,6 +122,7 @@ function expectRefused(r: Recorder, id: string, exchanges: Exchange[], cause: st
 export async function checkAssertions(ctx: Context, r: Recorder): Promise<void> {
     const issuer = ctx.discovered.issuer;
     const endpoint = ctx.discovered.metadata?.token_endpoint;
+    const authDisabled = ctx.discovered.poppy?.auth?.disabled === true;
     if (!ctx.identity || !issuer) {
         skipRest(r, ASSERTION_IDS, ctx.identityProblem ?? "No test Personal Agent or issuer.");
         return;
@@ -175,6 +190,7 @@ export async function checkAssertions(ctx: Context, r: Recorder): Promise<void> 
             "assertion.signature",
             [ex],
             "The token endpoint accepted a client assertion whose signature doesn't verify with the key its kid names. Verify it with the Personal Agent's key from jwks_uri (RFC 7523 §3).",
+            authDisabled,
         );
     }
 
@@ -191,6 +207,7 @@ export async function checkAssertions(ctx: Context, r: Recorder): Promise<void> 
             "assertion.expired",
             [ex],
             "The token endpoint accepted an expired client assertion. Reject one whose exp has passed (RFC 7523 §3).",
+            authDisabled,
         );
     }
 
@@ -230,6 +247,7 @@ export async function checkAssertions(ctx: Context, r: Recorder): Promise<void> 
             "assertion.claims",
             [noExp, noSub],
             "The token endpoint accepted a client assertion missing a claim RFC 7523 §3 requires: iss, sub (the client_id), aud, and exp.",
+            authDisabled,
         );
     }
 
@@ -245,6 +263,7 @@ export async function checkAssertions(ctx: Context, r: Recorder): Promise<void> 
             "assertion.aud-array",
             [ex],
             "The token endpoint accepted a client assertion whose aud is an array. aud is the issuer as a single string, and any other aud is rejected (4.1), so an assertion meant for several audiences can't be used here (10.4).",
+            authDisabled,
         );
     }
 
@@ -275,6 +294,7 @@ export async function checkAssertions(ctx: Context, r: Recorder): Promise<void> 
             "assertion.aud-endpoint",
             [ex],
             "The token endpoint accepted a client assertion whose aud is its own URL. Accept only aud equal to the issuer, compared character for character, so an assertion meant for another Company's endpoint can't be used here (10.4).",
+            authDisabled,
         );
     }
 }

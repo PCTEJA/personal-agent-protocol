@@ -123,6 +123,9 @@ export type Flaws = {
     acceptAudArray?: boolean;
     // Answers an unknown sign_in_id with code_required.
     mediatedUnknownCodeRequired?: boolean;
+    // Answers every refresh with invalid_grant without verifying the client assertion,
+    // as spec 3.2 allows a Company with auth.disabled that never issued a refresh token.
+    skipAssertionVerification?: boolean;
 
     // --- APIs ---
     openapiStatus?: number;
@@ -1191,8 +1194,10 @@ export function fakeCompany(agentDir: string, flaws: Flaws = {}): FetchLike {
 
     async function tokenEndpoint(body: string): Promise<Response> {
         const form = new URLSearchParams(body);
-        if (!(await clientAuthenticated(form))) return json(401, { error: "invalid_client" });
         const grant = form.get("grant_type");
+        if (flaws.skipAssertionVerification && grant === "refresh_token")
+            return json(400, { error: "invalid_grant" });
+        if (!(await clientAuthenticated(form))) return json(401, { error: "invalid_client" });
         if (grant === "refresh_token") return json(400, { error: "invalid_grant" });
         if (grant === MEDIATED_GRANT && form.get("sign_in_id"))
             return flaws.mediatedUnknownCodeRequired
