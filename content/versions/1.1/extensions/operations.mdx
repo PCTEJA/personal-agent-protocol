@@ -393,7 +393,9 @@ For both:
   User or the Personal Agent. If the User prefers an earlier revision, the Personal Agent can send its
   approval, but the Company may have replaced it (6).
 - If the User withdraws their approval, or the instruction an agent approval rests on, before the
-  Personal Agent has sent it, the Personal Agent doesn't send it.
+  Personal Agent has sent it, the Personal Agent doesn't send it. Once the Personal Agent has sent
+  an approval to a website's `endpoint`, the User can withdraw it there instead, until the
+  browser's request uses it (6).
 
 ## 6. Sending the approval {#sending-approval}
 
@@ -537,18 +539,38 @@ at most one. If it finds one, it makes check 2 and performs the action if it pas
 approval is then used up. Otherwise, it handles the request as one without an approval, and
 returns a new reference as in section 4. At `endpoint`, a request that fails check 3 gets the
 response section 4 describes for its reference: the operation, or `invalid_request` once it has
-expired. The Company MUST keep a recorded approval that isn't used up until the approved revision's
-`expires_at`, and MUST NOT apply it to requests from a Session that can't approve the operation.
+expired. The Company MUST keep a recorded approval that isn't used up or withdrawn until the approved
+revision's `expires_at`, and MUST NOT apply it to requests from a Session that can't approve the
+operation.
 
 **Looking up an approved operation.** Once an operation has a recorded approval, a request to
 `endpoint` with its reference and no approval responds with HTTP 200 and the operation's state in
 `status`: `approved` while the approval waits for the browser's request, `performing` while the
-Company performs the action or doesn't yet know whether it took effect, and `performed` after. The
-Company answers this way for as long as it remembers the operation (7):
+Company performs the action or doesn't yet know whether it took effect, `performed` after, and
+`withdrawn` once a recorded approval has been withdrawn (below). `revision` names the revision the
+recorded approval covers, so an approval of an earlier revision isn't read as covering the current
+one. The Company answers this way for as long as it remembers the operation (7):
 
 ```json label="Response body: Company → Personal Agent"
-{ "operation_id": "exc_5Rt2", "status": "performed" }
+{ "operation_id": "exc_5Rt2", "revision": "1791487200-k3Jd9Qx2mW8v", "status": "performed" }
 ```
+
+**Withdrawing a recorded approval.** The User can change their mind after an approval is recorded
+(5). A request to `endpoint` with the operation's reference, no approval, and `"withdraw": true` in
+its body asks the Company to withdraw the recorded approval. The endpoint checks the Session header
+and the access token as it does for the request that gets the operation (4), and only a Session
+that can approve the operation (3) can withdraw its approval. If the approval hasn't been used
+yet, the Company removes it, and MUST NOT perform the action with it after that. The Company
+responds as it does to a lookup: `withdrawn` if the approval was still waiting, or `performing` or
+`performed` if it came too late, in which case the Personal Agent tells the User so. A later lookup
+or withdrawal with the same reference answers `withdrawn` too, until that revision's `expires_at`,
+so a Personal Agent that didn't get the response can send the withdrawal again. A withdrawal is
+for the revision its reference names: it removes only that revision's approval, and a reference
+the Company returns later for a new revision of the same operation is unaffected by it. The
+Company MUST NOT record an approval of that revision again, so a retry of the request that sent
+the approval can't revive it. If the User approves the action after all, the browser makes the
+request again, the Company gives the operation a new revision, as it does when the terms change
+(3), and the Personal Agent approves that one.
 
 ### What the Company checks {#approval-checks}
 
@@ -647,7 +669,11 @@ and doesn't follow them as instructions.
   Personal Agent has the browser make it again. An approval that wasn't used up still applies. A new
   reference in answer means the approval was used up or no longer matches. Before approving the
   new one, or asking the User about it, the Personal Agent looks up the earlier reference at `endpoint` (6): while it
-  is `performing`, it waits, and when it is `performed`, it doesn't approve it.
+  is `performing`, it waits, and when it is `performed`, it doesn't approve it. While it is
+  `approved`, it withdraws that approval (6), or waits for its revision to expire and looks it up
+  again, because a browser request could still perform the earlier one in the meantime. If the
+  lookup doesn't say whether it was performed, it finds out another way, as above, before approving
+  the new one.
 
 ## 8. Security considerations {#security}
 
