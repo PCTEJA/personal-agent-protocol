@@ -956,9 +956,17 @@ conversations, and other resource endpoints this protocol or an extension define
 destinations come from the Company's `poppy.json`: the request URLs its listed APIs describe
 (section 7), and protocol endpoints listed there or derived as the protocol or extension defines.
 For example, conversation requests use the selected `agent.protocols[].endpoint` and the routes
-in 8.2, browser authorization uses `{browser_session_endpoint}/authorize` (section 6), and
+in 8.2, requests to an MCP server use the `url` of its `mcp` entry in `apis` (section 7), browser
+authorization uses `{browser_session_endpoint}/authorize` (section 6), and
 feedback uses the `feedback.endpoint` that the response from `tasks.endpoint` lists (section 9).
 Sharing a hostname with one of these URLs doesn't make another URL a Session destination.
+
+The Personal Agent SHOULD use a separate Session for each conversation with the User, so the
+Company can tell the User's conversations with it apart. Anything that outlives a conversation
+belongs to the User, not to the Session that started it: a conversation can outlast its Session
+(8.2), and an operation can be approved in a later Session of the same Personal Agent and User
+([Operations extension](/docs/extensions/operations#operation-object)). The `sid` of the Session
+that started it is context only.
 
 The Personal Agent MUST NOT send a Company's Session JWT to any other destination, except the
 website pages below. Discovery and description documents and OAuth endpoints don't carry this

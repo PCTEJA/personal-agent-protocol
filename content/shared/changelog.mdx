@@ -42,6 +42,18 @@ keyed hash, and how Companies limit new User IDs by `client_id`.
 
 </Change>
 
+<Change title="The Session header on MCP requests" sections="5.2" issue="112">
+
+Requests to a Company's MCP servers are named in 5.2 among the destinations that carry the
+Session header. A Personal Agent SHOULD use a separate Session for each conversation with the
+User, so the Company can tell the User's conversations apart. Anything that outlives a
+conversation belongs to the User, not to the Session that started it: a later Session of the
+same Personal Agent and User can continue a conversation or approve an operation from an
+earlier one, under the ownership and account rules that already apply to each, and the starting
+Session's `sid` is context only.
+
+</Change>
+
 <Change title="Operator signatures at the authorization server" sections="5.3, 11, guides#both-operator-signatures, guides#company-verified-agents">
 
 A Personal Agent SHOULD now also sign its requests to the pushed authorization request, token,
