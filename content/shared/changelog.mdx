@@ -127,6 +127,20 @@ requests carry it.
 
 </Change>
 
+<Change title="Withdrawing a recorded website approval" breaking sections="Operations 5, Operations 6, Operations 7" issue="123">
+
+On a website, the Personal Agent can withdraw an approval recorded at `endpoint` before the
+browser's request uses it, by sending the operation's reference with `"withdraw": true` and no
+approval. The Company removes an approval that hasn't been used yet, and answers with the
+operation's state: `withdrawn` when the withdrawal was in time, or `performing` or `performed` when
+it came too late. That state now also names the revision the recorded approval covers. An approval
+of a withdrawn revision can't be recorded again: approving the action after all takes a new
+browser request and a new revision. While an earlier approval is still `approved`, the Personal
+Agent withdraws it, or waits for it to expire and checks its state again, before approving another
+operation for the same action.
+
+</Change>
+
 ### Guides {#v1-1-guides}
 
 Advice that goes with the spec. Guides aren't requirements.
