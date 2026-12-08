@@ -133,11 +133,16 @@ On a website, the Personal Agent can withdraw an approval recorded at `endpoint`
 browser's request uses it, by sending the operation's reference with `"withdraw": true` and no
 approval. The Company removes an approval that hasn't been used yet, and answers with the
 operation's state: `withdrawn` when the withdrawal was in time, or `performing` or `performed` when
-it came too late. That state now also names the revision the recorded approval covers. An approval
-of a withdrawn revision can't be recorded again: approving the action after all takes a new
-browser request and a new revision. While an earlier approval is still `approved`, the Personal
-Agent withdraws it, or waits for it to expire and checks its state again, before approving another
-operation for the same action.
+it came too late. That state now also names the revision the recorded approval covers, and it is
+the state of the revision the reference names, so withdrawing one revision never makes another
+revision's reference answer `withdrawn`. An approval of a withdrawn revision can't be recorded
+again, and a withdrawal that arrives before its approval has been recorded has the same effect:
+approving the action after all takes a new browser request and a new revision. While an earlier
+approval is still `approved`, the Personal Agent withdraws it, or waits for it to expire and
+checks its state again, before approving another operation for the same action, whatever prompted
+the new approval, including the User changing the terms. A Company that returns a new operation
+for the same User in place of an earlier one should treat the earlier recorded approval as
+withdrawn.
 
 </Change>
 

@@ -549,7 +549,9 @@ operation.
 Company performs the action or doesn't yet know whether it took effect, `performed` after, and
 `withdrawn` once a recorded approval has been withdrawn (below). `revision` names the revision the
 recorded approval covers, so an approval of an earlier revision isn't read as covering the current
-one. The Company answers this way for as long as it remembers the operation (7):
+one. The state is the state of the revision the reference names, not of the operation as a whole:
+withdrawing one revision never makes another revision's reference answer `withdrawn`. The Company
+answers this way for as long as it remembers the operation (7):
 
 ```json label="Response body: Company → Personal Agent"
 { "operation_id": "exc_5Rt2", "revision": "1791487200-k3Jd9Qx2mW8v", "status": "performed" }
@@ -566,11 +568,25 @@ responds as it does to a lookup: `withdrawn` if the approval was still waiting, 
 or withdrawal with the same reference answers `withdrawn` too, until that revision's `expires_at`,
 so a Personal Agent that didn't get the response can send the withdrawal again. A withdrawal is
 for the revision its reference names: it removes only that revision's approval, and a reference
-the Company returns later for a new revision of the same operation is unaffected by it. The
-Company MUST NOT record an approval of that revision again, so a retry of the request that sent
-the approval can't revive it. If the User approves the action after all, the browser makes the
+for a new revision of the same operation is unaffected by it, whether the Company returned that
+reference before or after the withdrawal arrived. The Company MUST NOT record an approval of
+that revision again, so a retry of the request that sent the approval can't revive it. A
+withdrawal can also arrive before the approval it withdraws has been recorded, for example when
+the request that sent the approval was delayed: the Company records the withdrawal in the same
+way, answers `withdrawn`, and MUST NOT record an approval of that revision afterwards. If the
+delayed approval then arrives, the Company answers with the state, as it does to a lookup,
+instead of recording it. If the User approves the action after all, the browser makes the
 request again, the Company gives the operation a new revision, as it does when the terms change
 (3), and the Personal Agent approves that one.
+
+A Company can also close the case of a change the Personal Agent never withdraws. When the
+Company returns a new operation in place of an earlier one for the same User, as happens when
+its operation IDs are per option and the User picks a different option of the same item, it
+SHOULD treat the earlier operation's recorded approval, if it hasn't been used, as withdrawn,
+and answer `withdrawn` to a lookup of the earlier operation's reference, so the earlier action
+can't be performed even when no withdrawal arrives. Returning an operation for a different
+action, or for an action the User wants as well as the earlier one, isn't a replacement and
+doesn't withdraw anything.
 
 ### What the Company checks {#approval-checks}
 
@@ -665,6 +681,15 @@ and doesn't follow them as instructions.
   approval. It MUST NOT approve a new operation for the same action, or ask the User to, until it
   knows whether the first one was performed. A new operation in answer to a retry doesn't say, so the
   Personal Agent finds out another way, such as from the order in the Company's API.
+- Before approving a new revision of an operation, or another operation for what the User sees
+  as the same action, the Personal Agent first deals with an earlier approval of that action
+  that is still recorded and hasn't been used: it withdraws it (6), or waits for its revision to
+  expire and looks it up again. While the earlier one is `performing`, it waits, and when it is
+  `performed`, it doesn't approve the new one. If it can't tell whether the earlier one was
+  performed, it finds out another way, as above, before approving the new one. This holds
+  whatever prompted the new approval, a failed or timed-out request or the User changing the
+  terms of the action, such as picking a different size, and whether the Company returns the new
+  terms as a new revision of the same operation or as a new operation.
 - On a website, if the browser's request fails or times out after the approval was recorded, the
   Personal Agent has the browser make it again. An approval that wasn't used up still applies. A new
   reference in answer means the approval was used up or no longer matches. Before approving the
