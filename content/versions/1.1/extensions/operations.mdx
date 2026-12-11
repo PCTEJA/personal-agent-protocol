@@ -582,7 +582,8 @@ request again, the Company gives the operation a new revision, as it does when t
 A Company can also close the case of a change the Personal Agent never withdraws. When the
 Company returns a new operation in place of an earlier one for the same User, as happens when
 its operation IDs are per option and the User picks a different option of the same item, it
-SHOULD treat the earlier operation's recorded approval, if it hasn't been used, as withdrawn,
+SHOULD treat the earlier operation's approval, recorded or not yet recorded, if it hasn't been
+used, as withdrawn,
 and answer `withdrawn` to a lookup of the earlier operation's reference, so the earlier action
 can't be performed even when no withdrawal arrives. Returning an operation for a different
 action, or for an action the User wants as well as the earlier one, isn't a replacement and
