@@ -97,7 +97,7 @@ An operation is one action the Company will perform once it's approved:
 
 | Field          | Req. | Description                                                                                                                                                                                                                                                     |
 | -------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `operation_id` | Yes  | Identifies the action, not a kind of action. It stays the same when the terms change (see "New terms"), and the Company MUST NOT use it for another action. It has the same characters as the IDs in [spec 8.2](/docs/spec#conversation-requests).              |
+| `operation_id` | Yes  | Identifies the action, not a kind of action. It stays the same when the Company's terms change (see "New terms"), and the Company MUST NOT use it for another action. It has the same characters as the IDs in [spec 8.2](/docs/spec#conversation-requests).    |
 | `revision`     | Yes  | Identifies these terms. An opaque string with the same characters as the IDs in [spec 8.2](/docs/spec#conversation-requests), which the Company changes whenever the terms or `expires_at` change. A `summary` reworded without changing the terms can keep it. |
 | `summary`      | No   | The same terms in plain language, written so the User can decide from it alone: what will happen, to what, and any cost, date, or condition. It MAY use basic Markdown (see "Formatting").                                                                      |
 | `terms`        | Yes  | The terms as a JSON object, for the Personal Agent to check and show the User. The Company defines its keys, as with `message.data` ([spec 8.4](/docs/spec#message-fields)).                                                                                    |
@@ -118,14 +118,16 @@ or the values in `terms` themselves (5). It uses `terms` to check them against w
 Personal Agent MUST NOT render links, images, or HTML in a `summary`, and shows them as text, so a
 `summary` can't send the User elsewhere or load content while they decide.
 
-**New terms.** The terms of an action can change before it's performed, in two ways. The User can
-ask for different terms, for example a different size in a conversation. Or the Company's terms can
-change, for example a price, so that an approval no longer matches them (6). The Company then
-returns the same `operation_id` with a new `revision`, and the User needs to approve the new terms.
-The Company decides which requests are for the same action, from its own records or from the
-approval a request carries. It MUST NOT give two different sets of terms the same `revision`, so an
-approval of one revision never applies to other terms. Whichever revision is approved, the Company
-MUST perform each operation at most once (7).
+**New terms.** The terms of an action can change before it's performed, in two ways. A change the
+User asks for, for example a different size in a conversation, is a new action: the Company
+returns a new operation, with a new `operation_id`, and the User needs to approve it. A new
+`revision` of the same operation is only for the Company's terms changing on the same request, for
+example a price, so that an approval no longer matches them (6). The Company then returns the same
+`operation_id` with a new `revision`, and the User needs to approve the new terms. The Company
+decides which requests are for the same action, from its own records or from the approval a
+request carries. It MUST NOT give two different sets of terms the same `revision`, so an approval
+of one revision never applies to other terms. Whichever revision is approved, the Company MUST
+perform each operation at most once (7).
 
 A Company doesn't have to store operations that haven't been performed. The
 [guides](/docs/guides#company-operations) describe computing them from the request. In a
@@ -643,6 +645,12 @@ returns a new reference as in section 4. At `endpoint`, a request that fails che
 response section 4 describes for its reference: the operation, or `invalid_request` once it has
 expired. The Company MUST keep a recorded approval that isn't used up until the approved revision's
 `expires_at`, and MUST NOT apply it to requests from a Session that can't approve the operation.
+There are two exceptions. The Company MAY treat an operation it has replaced with a new one for
+the same User, as when the User picks a different size (3), as withdrawn and stop applying its
+approval, whether that approval has been recorded yet or arrives later. It MAY also stop applying
+a recorded approval the User withdraws through a way the Company itself offers, such as its own
+API or MCP tool. An operation that is already being performed, or has been performed, isn't
+withdrawn either way.
 
 For a revision with `requires`, the Company makes check 4 at `endpoint` when the approval arrives,
 before it records it. The browser's request carries no code, so when it uses up the recorded
@@ -652,11 +660,14 @@ and MUST NOT contain the code.
 **Looking up an approved operation.** Once an operation has a recorded approval, a request to
 `endpoint` with its reference and no approval responds with HTTP 200 and the operation's state in
 `status`: `approved` while the approval waits for the browser's request, `performing` while the
-Company performs the action or doesn't yet know whether it took effect, and `performed` after. The
-Company answers this way for as long as it remembers the operation (7):
+Company performs the action or doesn't yet know whether it took effect, `performed` after, and
+`withdrawn` for an operation the Company treats as withdrawn (above). `revision`
+names the revision the recorded approval covers, so an approval of an earlier revision isn't read
+as covering the current one. The Company answers this way for as long as it remembers the
+operation (7):
 
 ```json label="Response body: Company → Personal Agent"
-{ "operation_id": "exc_5Rt2", "status": "performed" }
+{ "operation_id": "exc_5Rt2", "revision": "1791487200-k3Jd9Qx2mW8v", "status": "performed" }
 ```
 
 ### What the Company checks {#approval-checks}

@@ -83,6 +83,20 @@ Company that sent it.
 
 </Change>
 
+<Change title="A change the User asks for is a new operation" breaking sections="Operations 3, Operations 6, guides#company-operations" issue="123">
+
+A change the User asks for, such as a different size, is a new operation with a new
+`operation_id`; a new `revision` is only for the Company's terms changing on the same request. On
+a website, a Company may treat an operation it has replaced as withdrawn and stop applying its
+approval, whether that approval has been recorded yet or arrives later, and may stop applying a
+recorded approval the User withdraws through a way the Company itself offers, unless the operation
+is already being performed or has been performed. Looking up an approved operation now answers
+`withdrawn` for such an operation, and names the revision the recorded approval covers. The guides
+suggest keeping website revisions short, since a recorded approval can be used until it expires,
+and exposing withdrawal of a recorded approval as the Company's own API or MCP tool.
+
+</Change>
+
 ### Minor changes {#v1-1-minor}
 
 <Change title="Non-JSON `poppy.json` responses" sections="3" issue="122">

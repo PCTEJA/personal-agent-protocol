@@ -1455,9 +1455,15 @@ When you offer the [Operations extension](/docs/extensions/operations):
   ([roadmap](/docs/introduction#signed-approvals)).
 - Choose `expires_at` for each kind of action. Give the user at least 15 minutes, and longer for
   terms that don't change, such as cancelling a subscription at the end of the month. Keep it short
-  when you hold something for the user, such as a seat or a sale price. If you don't store
+  when you hold something for the user, such as a seat or a sale price, and on a website, where a
+  recorded approval can be used until it expires, so a short revision limits how long an approval
+  the user has changed their mind about can still perform the action. If you don't store
   operations, you can't hold a price: an approval that arrives after the price changed gets a new
   revision ([Operations 3](/docs/extensions/operations#operation-object)).
+- If you want to let the user withdraw an approval that has been recorded but not yet used, expose
+  that as your own API or MCP tool, taking the operation ID, the revision, or both. Operations
+  itself has no withdraw request
+  ([Operations 6](/docs/extensions/operations#sending-approval-websites)).
 - Keep your record of a performed operation until its approved revision expires, and no longer than
   you need to. A store with a time to live set from `expires_at` works
   ([Operations 7](/docs/extensions/operations#at-most-once)).
@@ -1465,8 +1471,9 @@ When you offer the [Operations extension](/docs/extensions/operations):
   ([Operations 3](/docs/extensions/operations#operation-object)). Give a request without an
   approval a new random `operation_id`, such as `exc_5Rt2`, so a user can repeat an action on
   purpose. When a request with an approval no longer matches, return the new revision with that
-  approval's `operation_id`. In a conversation, keep the `operation_id` when the user asks for
-  different terms.
+  approval's `operation_id`. When the user asks for different terms, such as a different size,
+  that is a new operation with a new `operation_id`, in a conversation as elsewhere
+  ([Operations 3](/docs/extensions/operations#operation-object)).
 - When you compute operations, make the `revision` the expiry as a Unix time and an HMAC-SHA256,
   with a key kept like your other signing keys, over the `operation_id`, the expiry, the terms in a
   canonical form such as [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) whether or not you
